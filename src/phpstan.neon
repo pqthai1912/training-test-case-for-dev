@@ -1,0 +1,11 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app
+        - database/seeders
+        - routes
+    level: 9
+    treatPhpDocTypesAsCertain: false
+    tmpDir: storage/framework/cache/phpstan

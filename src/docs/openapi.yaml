@@ -1,0 +1,194 @@
+openapi: 3.1.0
+info:
+  title: Train Testcase Demo API
+  version: 1.0.0
+  description: Laravel web demoの15 API。ID、enum、countは文字列で返却する。
+servers:
+  - url: http://train-test-case.local
+security:
+  - bearerAuth: []
+paths:
+  /v1/auth/login:
+    post:
+      security: []
+      summary: ログイン
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LoginRequest'}
+            example: {email: system-admin@example.test, password: DemoPass123!}
+      responses:
+        '200': {description: ログイン成功, content: {application/json: {schema: {$ref: '#/components/schemas/LoginResponse'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '500': {$ref: '#/components/responses/ServerError'}
+  /v1/auth/logout:
+    post:
+      summary: ログアウト
+      requestBody: {$ref: '#/components/requestBodies/RefreshToken'}
+      responses:
+        '204': {description: ログアウト完了（既に削除済みでも成功）}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /v1/auth/refreshToken:
+    post:
+      security: []
+      summary: アクセストークン更新
+      requestBody: {$ref: '#/components/requestBodies/RefreshToken'}
+      responses:
+        '200': {description: 更新成功, content: {application/json: {schema: {type: object, required: [accessToken], properties: {accessToken: {type: string}}}, example: {accessToken: eyJhbGciOiJIUzI1NiJ9.example}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /v1/user:
+    get:
+      summary: ユーザー検索
+      parameters:
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+        - {in: query, name: name, schema: {type: string, maxLength: 20}}
+        - {in: query, name: email, schema: {type: string, format: email}}
+        - {in: query, name: organizationId, schema: {type: array, items: {type: integer}}, style: form, explode: true}
+        - {in: query, name: authority, schema: {$ref: '#/components/schemas/Authority'}}
+        - {in: query, name: needsAllAuth, schema: {$ref: '#/components/schemas/Flag'}}
+      responses:
+        '200': {$ref: '#/components/responses/UserList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      summary: ユーザー作成
+      requestBody:
+        required: true
+        content:
+          multipart/form-data: {schema: {$ref: '#/components/schemas/UserWrite'}}
+          application/json: {schema: {$ref: '#/components/schemas/UserWrite'}}
+      responses:
+        '201': {description: 作成成功, content: {application/json: {schema: {type: object, properties: {id: {type: string}}}, example: {id: '4'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/user/organization:
+    get:
+      summary: 自組織以下のユーザー検索
+      responses:
+        '200': {$ref: '#/components/responses/UserList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/user/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      summary: ユーザー詳細
+      responses:
+        '200': {description: 詳細, content: {application/json: {schema: {type: object, required: [user, userMovie], properties: {user: {$ref: '#/components/schemas/User'}, userMovie: {type: array, items: {$ref: '#/components/schemas/UserMovie'}}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      summary: ユーザー更新
+      description: 画像付きUIはmultipart/form-dataへ `_method=PUT` を追加する。公開契約はPUT。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data: {schema: {$ref: '#/components/schemas/UserWrite'}}
+          application/json: {schema: {$ref: '#/components/schemas/UserWrite'}}
+      responses:
+        '204': {description: 更新成功}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      summary: ユーザー論理削除
+      responses:
+        '204': {description: 削除成功}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/organization:
+    get:
+      summary: 組織ツリー検索
+      parameters:
+        - {in: query, name: layerId, schema: {type: integer}}
+        - {in: query, name: sort, schema: {type: string, enum: [asc, desc], default: asc}}
+      responses:
+        '200': {description: 組織ツリー, headers: {X-Total-Count: {$ref: '#/components/headers/TotalCount'}}, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Organization'}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /v1/group:
+    get:
+      summary: グループ検索
+      parameters:
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+        - {in: query, name: name, schema: {type: string}}
+        - {in: query, name: needsAll, schema: {$ref: '#/components/schemas/Flag'}}
+      responses:
+        '200': {description: グループ配列, headers: {X-Total-Count: {$ref: '#/components/headers/TotalCount'}}, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Group'}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /v1/movie/{id}:
+    delete:
+      summary: 動画論理削除
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: 削除成功}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/movie/recommend/{id}:
+    patch:
+      summary: おすすめ設定・解除
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [recommend], properties: {recommend: {$ref: '#/components/schemas/Flag'}}}, example: {recommend: '1'}}}
+      responses:
+        '204': {description: 更新成功}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/movie/good/{movieId}:
+    parameters:
+      - {in: path, name: movieId, required: true, schema: {type: integer, minimum: 1}}
+    post:
+      summary: いいね（冪等）
+      responses:
+        '201': {description: 登録済みまたは新規登録, content: {application/json: {schema: {type: object, properties: {id: {type: string}}}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      summary: いいね解除（冪等）
+      responses:
+        '204': {description: 解除成功}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  headers:
+    TotalCount: {description: フィルター適用後の全件数, schema: {type: string}, example: '3'}
+  parameters:
+    Id: {in: path, name: id, required: true, schema: {type: integer, minimum: 1}}
+    Limit: {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+    Offset: {in: query, name: offset, description: 1始まりのページ番号, schema: {type: integer, minimum: 1, default: 1}}
+  requestBodies:
+    RefreshToken:
+      required: true
+      content: {application/json: {schema: {type: object, required: [refreshToken], properties: {refreshToken: {type: string, format: uuid}}}, example: {refreshToken: 123e4567-e89b-12d3-a456-426614174000}}}
+  responses:
+    UserList:
+      description: ユーザー配列
+      headers: {X-Total-Count: {$ref: '#/components/headers/TotalCount'}}
+      content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/User'}}}}
+    BadRequest: {$ref: '#/components/responses/Error400'}
+    Error400: {description: 入力・業務エラー, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}, example: {errors: ['「氏名」は入力必須です。']}}}}
+    Unauthorized: {description: tokenエラー, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}, example: {errors: [INVALID_TOKEN]}}}}
+    Forbidden: {description: URL権限エラー, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}, example: {errors: [権限がないURLです]}}}}
+    NotFound: {description: URLまたはリソースなし, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}, example: {errors: [Not Found URL]}}}}
+    ServerError: {description: サーバーエラー, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}, example: {errors: [システムエラーが発生しました。]}}}}
+  schemas:
+    Flag: {type: string, enum: ['0', '1']}
+    Authority: {type: string, enum: ['0', '1', '2']}
+    Error: {type: object, required: [errors], properties: {errors: {type: array, items: {type: string}}}}
+    LoginRequest: {type: object, required: [email, password], properties: {email: {type: string, format: email, maxLength: 50}, password: {type: string, minLength: 8}}}
+    LoginResponse: {type: object, required: [id, name, email, authority, token], properties: {id: {type: string}, name: {type: string}, email: {type: string}, authority: {$ref: '#/components/schemas/Authority'}, imagePath: {type: [string, 'null']}, adminFlag: {$ref: '#/components/schemas/Flag'}, hasEvaluatedRating: {$ref: '#/components/schemas/Flag'}, company: {type: object}, organization: {$ref: '#/components/schemas/Organization'}, token: {type: object, properties: {accessToken: {type: string}, refreshToken: {type: string, format: uuid}}}}}
+    UserWrite: {type: object, required: [authority, name, email, organizationId], properties: {authority: {type: integer, enum: [0, 1, 2]}, name: {type: string, maxLength: 20}, email: {type: string, format: email, maxLength: 50}, password: {type: string, minLength: 8}, imageFile: {type: string, contentEncoding: binary}, needsImageDelete: {type: integer, enum: [0, 1]}, organizationId: {type: integer}, adminFlag: {type: integer, enum: [0, 1]}, mailDeliveryPermit: {type: integer, enum: [0, 1]}, userGroupIdList: {type: array, items: {type: integer}}, defaultPublicGroupIdList: {type: array, items: {type: integer}}}}
+    User: {type: object, properties: {id: {type: string}, authority: {$ref: '#/components/schemas/Authority'}, name: {type: string}, email: {type: string}, status: {$ref: '#/components/schemas/Flag'}, imagePath: {type: [string, 'null']}, organization: {$ref: '#/components/schemas/Organization'}}}
+    Organization: {type: object, properties: {id: {type: string}, name: {type: string}, displayOrder: {type: string}, highOrganizationId: {type: [string, 'null']}, layerId: {type: string}, lowOrganization: {type: [array, 'null'], items: {type: object}}}}
+    Group: {type: object, properties: {id: {type: string}, name: {type: string}, displayOrder: {type: string}}}
+    UserMovie: {type: object, properties: {playedMovie: {$ref: '#/components/schemas/Flag'}, yourGood: {$ref: '#/components/schemas/Flag'}, movieViewCount: {type: string}, movieGoodCount: {type: string}, movieCommentCount: {type: string}, movie: {type: object}}}
